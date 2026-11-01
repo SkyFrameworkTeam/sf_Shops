@@ -48,7 +48,14 @@ public abstract class ShopScreenBase<M extends AbstractShopMenu> extends Abstrac
 		if (messageTicks > 0 && message != null) {
 			int width = font.width(message);
 			int x = leftPos + (imageWidth - width) / 2;
+			// Debajo del panel; si no cabe, encima; y si tampoco, dentro del panel abajo.
 			int y = topPos + imageHeight + 4;
+			if (y + 12 > height) {
+				y = topPos - 14;
+				if (y < 4) {
+					y = topPos + imageHeight - 22;
+				}
+			}
 			graphics.pose().pushPose();
 			graphics.pose().translate(0, 0, 500);
 			graphics.fill(x - 6, y - 4, x + width + 6, y + 12, ShopTheme.OUTLINE);

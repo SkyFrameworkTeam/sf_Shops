@@ -1,6 +1,8 @@
 package com.skyframework.shops.client;
 
+import com.skyframework.shops.SfShops;
 import com.skyframework.shops.menu.ShopMenu;
+import com.skyframework.shops.network.ShopNetwork;
 import com.skyframework.shops.registry.ModContent;
 import com.skyframework.shops.shop.Offer;
 import com.skyframework.shops.shop.ShopView;
@@ -14,7 +16,8 @@ import java.util.List;
 
 /**
  * Escaparate: cabecera (icono, titulo, saldo, X) y lista de ofertas en filas (objeto, flecha, precio y boton
- * "Comprar"). Las ofertas sin stock se ven atenuadas con el boton gris "Sin stock".
+ * "Comprar"). Las ofertas sin stock se ven atenuadas con el boton gris "Sin stock". "Comprar" abre la ventana de compra
+ * ({@link PurchaseDialog}), que es la que envia la compra al servidor.
  */
 public class ShopScreen extends ShopScreenBase<ShopMenu> {
 	private static final int W = 280;
@@ -25,6 +28,8 @@ public class ShopScreen extends ShopScreenBase<ShopMenu> {
 	private static final int FOOTER = 28;
 
 	private final List<ThemedButton> buyButtons = new ArrayList<>();
+	private ThemedButton closeButton;
+	private PurchaseDialog dialog;
 	private int scroll;
 	private ItemStack hoveredStack = ItemStack.EMPTY;
 
@@ -37,8 +42,12 @@ public class ShopScreen extends ShopScreenBase<ShopMenu> {
 	@Override
 	protected void init() {
 		super.init();
-		addRenderableWidget(closeButton(leftPos + W - 22, topPos + 8));
+		closeButton = addRenderableWidget(closeButton(leftPos + W - 22, topPos + 8));
 		rebuildButtons();
+		if (dialog != null) {
+			dialog.layout(width, height); // cambio de tamano de ventana con la compra abierta
+		}
+		updateVisibility();
 	}
 
 	@Override
@@ -46,6 +55,58 @@ public class ShopScreen extends ShopScreenBase<ShopMenu> {
 		List<ShopView.Entry> offers = menu.view().offers();
 		scroll = Math.max(0, Math.min(scroll, Math.max(0, offers.size() - ROWS)));
 		rebuildButtons();
+		if (dialog != null) {
+			dialog.refresh(menu.view());
+		}
+		updateVisibility();
+	}
+
+	/** Con la ventana de compra abierta, los botones del escaparate no se ven ni se pueden pulsar. */
+	private void updateVisibility() {
+		boolean visible = dialog == null;
+		buyButtons.forEach(b -> b.visible = visible);
+		if (closeButton != null) {
+			closeButton.visible = visible;
+		}
+	}
+
+	void closeDialog() {
+		dialog = null;
+		updateVisibility();
+	}
+
+	void confirmPurchase(int offerIndex, int quantity) {
+		SfShops.platform().sendToServer(new ShopNetwork.BuyPayload(menu.containerId, offerIndex, quantity));
+		closeDialog();
+	}
+
+	@Override
+	protected boolean overlayOpen() {
+		return dialog != null;
+	}
+
+	@Override
+	protected void renderOverlay(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+		if (dialog != null) {
+			dialog.render(g, mouseX, mouseY, partialTick);
+		}
+	}
+
+	@Override
+	public boolean mouseClicked(double mouseX, double mouseY, int button) {
+		if (dialog != null) {
+			return dialog.mouseClicked(mouseX, mouseY, button);
+		}
+		return super.mouseClicked(mouseX, mouseY, button);
+	}
+
+	@Override
+	public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+		if (dialog != null && keyCode == 256) { // Esc: cierra solo la ventana de compra
+			closeDialog();
+			return true;
+		}
+		return super.keyPressed(keyCode, scanCode, modifiers);
 	}
 
 	private int buttonX() {
@@ -70,11 +131,16 @@ public class ShopScreen extends ShopScreenBase<ShopMenu> {
 	}
 
 	protected void onBuy(ShopView.Entry entry) {
-		minecraft.gameMode.handleInventoryButtonClick(menu.containerId, entry.index());
+		dialog = new PurchaseDialog(this, entry);
+		dialog.layout(width, height);
+		updateVisibility();
 	}
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		if (dialog != null) {
+			return true;
+		}
 		int max = Math.max(0, menu.view().offers().size() - ROWS);
 		int next = Math.max(0, Math.min(max, scroll - (int) Math.signum(scrollY)));
 		if (next != scroll) {
@@ -107,9 +173,9 @@ public class ShopScreen extends ShopScreenBase<ShopMenu> {
 		if (view.balance() >= 0) {
 			int chipW = ShopTheme.moneyWidth(font, view.balance()) + 10;
 			int chipX = W - 28 - chipW;
-			g.fill(chipX, 9, chipX + chipW, 23, ShopTheme.OUTLINE);
-			g.fill(chipX + 1, 10, chipX + chipW - 1, 22, ShopTheme.CARD);
-			ShopTheme.money(g, font, view.balance(), chipX + 5, 12, ShopTheme.GOLD);
+			g.fill(chipX, 7, chipX + chipW, 21, ShopTheme.OUTLINE);
+			g.fill(chipX + 1, 8, chipX + chipW - 1, 20, ShopTheme.CARD);
+			ShopTheme.money(g, font, view.balance(), chipX + 5, 10, ShopTheme.GOLD);
 			titleRight = chipX - 4;
 		}
 		Component header = view.admin()
@@ -117,7 +183,7 @@ public class ShopScreen extends ShopScreenBase<ShopMenu> {
 				: Component.translatable("sf_shops.gui.header_player", view.ownerName());
 		drawClipped(g, header, 38, 10, titleRight - 38, ShopTheme.ACCENT);
 		Component subtitle = Component.translatable(view.admin() ? "sf_shops.gui.subtitle_admin" : "sf_shops.gui.subtitle_player", offers.size());
-		drawClipped(g, subtitle, 38, 21, titleRight - 38, ShopTheme.TEXT_2);
+		drawClipped(g, subtitle, 38, 22, W - 28 - 38, ShopTheme.TEXT_2); // el chip del saldo acaba antes (y = 21)
 
 		if (offers.isEmpty()) {
 			ShopTheme.centered(g, font, Component.translatable("sf_shops.gui.no_offers"), 8, LIST_Y + 30, W - 16, ShopTheme.TEXT_2);
@@ -169,6 +235,21 @@ public class ShopScreen extends ShopScreenBase<ShopMenu> {
 			x += 18 + font.width(count) + 4;
 		}
 		return x;
+	}
+
+	/** Como {@link #drawBarter} pero en coordenadas de pantalla y sin tooltip (ventana de compra). */
+	void drawBarterAbsolute(GuiGraphics g, List<ItemStack> items, int multiplier, int x, int iconY) {
+		for (int i = 0; i < items.size(); i++) {
+			ItemStack stack = items.get(i);
+			if (i > 0) {
+				g.drawString(font, "+", x, iconY + 4, ShopTheme.TEXT_2, false);
+				x += font.width("+") + 4;
+			}
+			g.renderItem(stack, x, iconY);
+			String count = "x" + (long) stack.getCount() * multiplier;
+			g.drawString(font, count, x + 18, iconY + 4, ShopTheme.TEXT, false);
+			x += 18 + font.width(count) + 4;
+		}
 	}
 
 	/** Objeto con tooltip al pasar el raton. Coordenadas relativas al panel. */

@@ -40,6 +40,8 @@ public final class ShopsConfig {
 	public boolean explosionProof = true;
 	/** Ticks minimos entre dos compras del mismo jugador (proteccion contra clics rapidos). */
 	public int purchaseCooldownTicks = 4;
+	/** Compras maximas de una oferta de golpe en la ventana de compra (1-10000). */
+	public int maxPurchaseQuantity = 64;
 
 	public static ShopsConfig get() {
 		return instance;
@@ -60,6 +62,7 @@ public final class ShopsConfig {
 		}
 		loaded.maxOffers = Math.max(1, Math.min(27, loaded.maxOffers));
 		loaded.purchaseCooldownTicks = Math.max(0, loaded.purchaseCooldownTicks);
+		loaded.maxPurchaseQuantity = Math.max(1, Math.min(10000, loaded.maxPurchaseQuantity));
 		if (loaded.economy == null || loaded.economy.isBlank()) {
 			loaded.economy = "auto";
 		}

@@ -45,7 +45,11 @@ public final class ShopTransactions {
 		LAST_PURCHASE.clear();
 	}
 
-	public static Result buy(ServerPlayer player, ShopBlockEntity shop, int offerIndex) {
+	/**
+	 * Compra {@code quantity} veces la oferta {@code offerIndex}, entera o nada. El cliente solo envia esos dos numeros:
+	 * precio total, stock, fondos y espacio se recalculan aqui.
+	 */
+	public static Result buy(ServerPlayer player, ShopBlockEntity shop, int offerIndex, int quantity) {
 		long now = player.server.getTickCount();
 		Long last = LAST_PURCHASE.get(player.getUUID());
 		if (last != null && now - last < ShopsConfig.get().purchaseCooldownTicks) {
@@ -53,6 +57,9 @@ public final class ShopTransactions {
 		}
 		LAST_PURCHASE.put(player.getUUID(), now);
 
+		if (quantity < 1 || quantity > ShopsConfig.get().maxPurchaseQuantity) {
+			return Result.fail("bad_quantity", ShopsConfig.get().maxPurchaseQuantity);
+		}
 		if (offerIndex < 0 || offerIndex >= shop.offers().size()) {
 			return Result.fail("offer_gone");
 		}
@@ -64,19 +71,31 @@ public final class ShopTransactions {
 		if (!admin && shop.isOwner(player)) {
 			return Result.fail("own_shop");
 		}
-		if (!admin && shop.available(offer) == 0) {
-			return Result.fail("out_of_stock"); // antes que el precio: el cliente ve el motivo real
+		if (!admin) {
+			int available = shop.available(offer);
+			if (available == 0) {
+				return Result.fail("out_of_stock"); // antes que el precio: el cliente ve el motivo real
+			}
+			if (available < quantity) {
+				return Result.fail("not_enough_stock", available);
+			}
 		}
 
 		EconomyProvider economy = null;
+		long totalMoney = 0;
 		if (offer.priceType() == Offer.PriceType.MONEY) {
 			economy = Economies.get(player.server);
 			if (economy == null) {
 				return Result.fail("money_unavailable");
 			}
+			try {
+				totalMoney = Math.multiplyExact(offer.money(), (long) quantity);
+			} catch (ArithmeticException e) {
+				return Result.fail("bad_quantity", ShopsConfig.get().maxPurchaseQuantity);
+			}
 			long balance = economy.balance(player);
-			if (balance >= 0 && balance < offer.money()) {
-				return Result.fail("not_enough_money", economy.format(offer.money()));
+			if (balance >= 0 && balance < totalMoney) {
+				return Result.fail("not_enough_money", economy.format(totalMoney));
 			}
 		}
 
@@ -88,19 +107,24 @@ public final class ShopTransactions {
 		List<ItemStack> paid = new ArrayList<>();
 		if (offer.priceType() == Offer.PriceType.BARTER) {
 			for (ItemStack required : offer.barterItems()) {
-				List<ItemStack> taken = ItemLists.take(playerItems, ItemLists.acceptsAsPayment(required), required.getCount());
+				int amount = required.getCount() * quantity;
+				List<ItemStack> taken = ItemLists.take(playerItems, ItemLists.acceptsAsPayment(required), amount);
 				if (taken == null) {
-					return Result.fail("not_enough_items", required.getCount(), required.getHoverName());
+					return Result.fail("not_enough_items", amount, required.getHoverName());
 				}
 				paid.addAll(taken);
 			}
 		}
 
 		List<ItemStack> delivered;
+		int totalItems = offer.result().getCount() * quantity;
 		if (admin) {
-			delivered = List.of(offer.result().copy());
+			delivered = new ArrayList<>();
+			for (int i = 0; i < quantity; i++) {
+				delivered.add(offer.result().copy());
+			}
 		} else {
-			delivered = ItemLists.take(stockItems, ItemLists.sameAs(offer.result()), offer.result().getCount());
+			delivered = ItemLists.take(stockItems, ItemLists.sameAs(offer.result()), totalItems);
 			if (delivered == null) {
 				return Result.fail("out_of_stock");
 			}
@@ -118,7 +142,7 @@ public final class ShopTransactions {
 				}
 			} else {
 				try {
-					newIncomeMoney = Math.addExact(shop.incomeMoney(), offer.money());
+					newIncomeMoney = Math.addExact(shop.incomeMoney(), totalMoney);
 				} catch (ArithmeticException e) {
 					return Result.fail("income_full");
 				}
@@ -126,8 +150,8 @@ public final class ShopTransactions {
 		}
 
 		// --- Ejecucion: el cobro en dinero es lo unico que aun puede fallar, por eso va primero ---
-		if (economy != null && !economy.withdraw(player, offer.money())) {
-			return Result.fail("not_enough_money", economy.format(offer.money()));
+		if (economy != null && !economy.withdraw(player, totalMoney)) {
+			return Result.fail("not_enough_money", economy.format(totalMoney));
 		}
 		List<ItemStack> realInventory = player.getInventory().items;
 		for (int i = 0; i < realInventory.size(); i++) {
@@ -144,15 +168,15 @@ public final class ShopTransactions {
 			shop.setIncomeMoney(newIncomeMoney);
 			shop.markChanged();
 		}
-		// El escaparate no tiene ranuras del inventario del jugador: se envia el inventario aparte para que el cliente
-		// vea al momento lo que ha comprado y pagado.
+		// El escaparate no tiene ranuras del inventario del jugador: ShopMenu.broadcastChanges envia los huecos que
+		// han cambiado para que el cliente vea al momento lo que ha comprado y pagado.
 		player.inventoryMenu.broadcastChanges();
 		player.containerMenu.broadcastChanges();
 
 		if (!admin && shop.available(offer) == 0) {
 			notifyOwnerOutOfStock(player, shop, offer);
 		}
-		return Result.ok(Component.translatable("sf_shops.msg.bought", offer.result().getCount(), offer.result().getHoverName())
+		return Result.ok(Component.translatable("sf_shops.msg.bought", totalItems, offer.result().getHoverName())
 				.withStyle(ChatFormatting.GREEN));
 	}
 

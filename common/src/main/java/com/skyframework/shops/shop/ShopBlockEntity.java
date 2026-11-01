@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -117,6 +118,24 @@ public class ShopBlockEntity extends BlockEntity {
 	}
 
 	/**
+	 * Compras cuyo pago en objetos cabe en la caja de ingresos (-1 = sin limite: admin o precio en dinero). Se simula
+	 * sobre una copia, compra a compra, hasta el stock disponible o el tope de compras de golpe.
+	 */
+	public int maxByIncome(Offer offer) {
+		if (isAdmin() || offer.priceType() != Offer.PriceType.BARTER || offer.barterItems().isEmpty()) {
+			return -1;
+		}
+		int limit = Math.min(available(offer), ShopsConfig.get().maxPurchaseQuantity);
+		List<ItemStack> copy = ItemLists.copy(incomeItems.getItems());
+		for (int n = 0; n < limit; n++) {
+			if (!ItemLists.insertAll(copy, offer.barterItems())) {
+				return n;
+			}
+		}
+		return limit;
+	}
+
+	/**
 	 * Vista para el cliente {@code viewer}. {@code forManager}: incluye tambien las ofertas incompletas (las que se estan
 	 * editando).
 	 */
@@ -132,10 +151,12 @@ public class ShopBlockEntity extends BlockEntity {
 			if (!forManager && offer.priceType() == Offer.PriceType.MONEY && economy == null) {
 				continue; // sin economia no se puede pagar con dinero: no se muestra al cliente
 			}
-			entries.add(new ShopView.Entry(i, offer.copy(), available(offer)));
+			entries.add(new ShopView.Entry(i, offer.copy(), available(offer), maxByIncome(offer)));
 		}
 		long balance = economy != null ? economy.balance(viewer) : -1;
-		return new ShopView(isAdmin(), ownerName, economy != null, entries, incomeMoney, balance);
+		ShopsConfig config = ShopsConfig.get();
+		return new ShopView(isAdmin(), ownerName, economy != null, entries, incomeMoney, balance,
+				config.maxPurchaseQuantity, config.barterMatchComponents);
 	}
 
 	public void markChanged() {

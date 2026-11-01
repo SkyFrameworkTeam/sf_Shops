@@ -31,7 +31,12 @@ public final class ItemLists {
 
 	/** Objetos que acepta un trueque, segun la config (con o sin comparar componentes). */
 	public static Predicate<ItemStack> acceptsAsPayment(ItemStack required) {
-		return ShopsConfig.get().barterMatchComponents
+		return acceptsAsPayment(required, ShopsConfig.get().barterMatchComponents);
+	}
+
+	/** Igual, con la regla indicada (el cliente usa la que le envia el servidor, no su propia config). */
+	public static Predicate<ItemStack> acceptsAsPayment(ItemStack required, boolean matchComponents) {
+		return matchComponents
 				? stack -> ItemStack.isSameItemSameComponents(stack, required)
 				: stack -> ItemStack.isSameItem(stack, required);
 	}

@@ -3,6 +3,7 @@ package com.skyframework.shops.network;
 import com.skyframework.shops.SfShops;
 import com.skyframework.shops.menu.AbstractShopMenu;
 import com.skyframework.shops.menu.ManageMenu;
+import com.skyframework.shops.menu.ShopMenu;
 import com.skyframework.shops.shop.ShopBlockEntity;
 import com.skyframework.shops.shop.ShopView;
 import io.netty.buffer.ByteBuf;
@@ -15,9 +16,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Paquetes propios. Las compras NO usan paquete propio: van por el clic de boton de menu de vanilla (ShopMenu). Aqui
- * solo hay: el precio en dinero que escribe el dueno (cliente -> servidor), la vista actualizada de la tienda y los
- * mensajes de resultado (servidor -> cliente).
+ * Paquetes propios: la compra (oferta + cantidad) y el precio en dinero que escribe el dueno (cliente -> servidor), la
+ * vista actualizada de la tienda y los mensajes de resultado (servidor -> cliente).
  */
 public final class ShopNetwork {
 	private ShopNetwork() {
@@ -30,6 +30,21 @@ public final class ShopNetwork {
 				ByteBufCodecs.VAR_INT, SetMoneyPayload::containerId,
 				ByteBufCodecs.VAR_LONG, SetMoneyPayload::amount,
 				SetMoneyPayload::new);
+
+		@Override
+		public Type<? extends CustomPacketPayload> type() {
+			return TYPE;
+		}
+	}
+
+	/** Cliente -> servidor: comprar {@code quantity} veces la oferta {@code offerIndex} del escaparate abierto. */
+	public record BuyPayload(int containerId, int offerIndex, int quantity) implements CustomPacketPayload {
+		public static final Type<BuyPayload> TYPE = new Type<>(SfShops.id("buy"));
+		public static final StreamCodec<ByteBuf, BuyPayload> CODEC = StreamCodec.composite(
+				ByteBufCodecs.VAR_INT, BuyPayload::containerId,
+				ByteBufCodecs.VAR_INT, BuyPayload::offerIndex,
+				ByteBufCodecs.VAR_INT, BuyPayload::quantity,
+				BuyPayload::new);
 
 		@Override
 		public Type<? extends CustomPacketPayload> type() {
@@ -71,6 +86,12 @@ public final class ShopNetwork {
 				menu.setMoney(player, payload.amount());
 			}
 		});
+		SfShops.platform().registerC2S(BuyPayload.TYPE, BuyPayload.CODEC, (payload, player) -> {
+			if (player.containerMenu instanceof ShopMenu menu && menu.containerId == payload.containerId()
+					&& menu.stillValid(player)) {
+				menu.buy(player, payload.offerIndex(), payload.quantity());
+			}
+		});
 		SfShops.platform().registerS2C(SyncPayload.TYPE, SyncPayload.CODEC);
 		SfShops.platform().registerS2C(MessagePayload.TYPE, MessagePayload.CODEC);
 	}
@@ -82,8 +103,11 @@ public final class ShopNetwork {
 		}
 		for (ServerPlayer viewer : shop.getLevel().getServer().getPlayerList().getPlayers()) {
 			if (viewer.containerMenu instanceof AbstractShopMenu menu && menu.shop() == shop) {
-				SfShops.platform().sendToPlayer(viewer,
-						new SyncPayload(menu.containerId, shop.view(viewer, menu.isManager())));
+				ShopView view = shop.view(viewer, menu.isManager());
+				if (menu instanceof ShopMenu shopMenu) {
+					shopMenu.rememberBalance(view.balance());
+				}
+				SfShops.platform().sendToPlayer(viewer, new SyncPayload(menu.containerId, view));
 			}
 		}
 	}

@@ -6,8 +6,8 @@ base de código). Cada oferta se paga con **dinero**, usando un mod de economía
 
 | Jar | Loader |
 |---|---|
-| `fabric/build/libs/sf_shops-fabric-1.0.0.jar` | Fabric |
-| `neoforge/build/libs/sf_shops-neoforge-1.0.0.jar` | NeoForge |
+| `fabric/build/libs/sf_shops-fabric-1.1.0.jar` | Fabric |
+| `neoforge/build/libs/sf_shops-neoforge-1.1.0.jar` | NeoForge |
 
 Licencia: GPL-3.0. Autor: SkyFramework.
 
@@ -38,9 +38,12 @@ dedicado y en un jugador.
   shulker, y va directo al inventario de quien la rompe (a sus pies si está lleno). Al volver a colocarla está todo
   igual, y quien la coloca pasa a ser el dueño. Si desaparece de otra forma (`/setblock`, o una explosión con la
   protección desactivada), el objeto con su contenido cae al suelo.
-- **Caja de ingresos:** lo que pagan los clientes (objetos y dinero) se acumula en la tienda aunque el dueño esté
-  desconectado. El dueño saca los objetos y pulsa «Retirar» para pasar el dinero a su cuenta.
-- **Sin stock:** la oferta sigue visible para los clientes, con el botón bloqueado y el texto «Sin stock». Si el dueño
+- **Stock de 54 huecos** (6 filas de 9). Las tiendas hechas con la versión anterior (27 huecos) cargan igual: lo que
+  había sigue en los mismos huecos.
+- **Caja de ingresos (54 huecos):** lo que pagan los clientes (objetos y dinero) se acumula en la tienda aunque el dueño
+  esté desconectado. El dueño saca los objetos y pulsa «Retirar» para pasar el dinero a su cuenta. «Volver» regresa al
+  panel de la tienda.
+- **Sin stock:** la oferta sigue visible para los clientes, atenuada y con el botón gris «Sin stock». Si el dueño
   está conectado, recibe un aviso en el chat cuando una oferta se agota, y en su panel ve cuántas ofertas no tienen
   stock.
 
@@ -61,13 +64,33 @@ dedicado y en un jugador.
   - Las ranuras de la fila de arriba son **plantillas**: al poner un objeto encima se copia con su cantidad **sin
     gastarlo**. Clic derecho con un objeto suma 1, clic derecho sin objeto resta 1 y clic izquierdo sin objeto vacía la
     ranura.
-  - El botón de precio cambia entre dinero y objetos. El precio en dinero se escribe en la casilla y se fija con
-    «Fijar» o con Enter.
+  - «PRECIO» tiene dos botones, «Dinero» y «Objetos»; el activo se ve en verde. El precio en dinero se escribe en la
+    casilla y se fija con «Fijar» o con Enter. Las ranuras de trueque se atenúan cuando el precio es en dinero.
   - `<` y `>` cambian de oferta, `+` crea una y `-` borra la seleccionada.
   - Con Mayúsculas + clic en tu inventario, los objetos van al **stock** (54 huecos). En la tienda de administrador,
     lo ponen como objeto que se vende.
 - **Comparación del trueque:** por defecto el objeto entregado debe ser idéntico al pedido (tipo y componentes). Con
   `barterMatchComponents: false` basta con que sea el mismo tipo.
+
+## Comprar
+
+1. En el escaparate, «Comprar» abre la **ventana de compra**. Todavía no se cobra nada.
+2. Eliges el **número de compras** con `-` y `+` (con Mayúsculas, de 10 en 10) o con «Máx».
+3. La ventana enseña siempre:
+   - lo que **recibes** (compras × unidades por compra);
+   - lo que **pagas** (importe total, o cada objeto de trueque multiplicado);
+   - cómo te queda el **saldo**, o cuántos objetos de trueque tienes y cuántos te quedarían.
+4. «**Confirmar compra**» compra. «Cancelar», la X o Esc cierran sin comprar.
+
+«Máx» pone el menor de estos valores:
+- las compras que permite el stock;
+- las que puedes pagar (dinero u objetos);
+- las que caben en tu inventario;
+- las que caben en la caja de ingresos de la tienda (pagos en objetos);
+- el tope `maxPurchaseQuantity` (64 por defecto).
+
+En la tienda de administrador el stock es infinito, así que limitan el resto. Si no llega para ninguna compra, sale el
+motivo en rojo y «Confirmar compra» queda bloqueado.
 
 ## Receta (tienda de jugador)
 
@@ -101,7 +124,8 @@ El formato es el mismo en los dos loaders.
   "barterMatchComponents": true,
   "notifyOwnerOutOfStock": true,
   "explosionProof": true,
-  "purchaseCooldownTicks": 4
+  "purchaseCooldownTicks": 4,
+  "maxPurchaseQuantity": 64
 }
 ```
 
@@ -115,6 +139,7 @@ El formato es el mismo en los dos loaders.
 | `notifyOwnerOutOfStock` | Aviso por chat al dueño cuando una oferta se agota. |
 | `explosionProof` | Las tiendas de jugador resisten explosiones. Las de administrador, siempre. |
 | `purchaseCooldownTicks` | Ticks mínimos entre dos compras del mismo jugador (protege contra clics rápidos). |
+| `maxPurchaseQuantity` | Compras máximas de una oferta de golpe en la ventana de compra (1-10000). |
 
 Los pistones nunca mueven las tiendas, porque son bloques con block entity, y las tolvas no pueden meter ni sacar
 nada. El Wither y el dragón no las rompen (etiquetas `wither_immune` y `dragon_immune`).
@@ -133,9 +158,11 @@ Todos se usan **por reflexión**: ninguno es dependencia y, si no está instalad
 
 ## Seguridad de las compras
 
-- El cliente **solo** envía «quiero la oferta N», con el clic de botón de menú estándar de vanilla. Todo se calcula y se
-  valida en el servidor, en su hilo principal: nunca hay dos compras a la vez sobre la misma tienda.
-- **Cada compra es atómica.** Primero se simula todo sobre copias: cobro en objetos, salida del stock, entrada en el
+- El cliente **solo** envía «oferta N, cantidad Q». El servidor no se fía de lo que muestra la ventana: recalcula el
+  precio total (sin desbordes), el stock, los fondos y el espacio, y lo valida todo en su hilo principal, así que
+  nunca hay dos compras a la vez sobre la misma tienda. Si la vista del cliente estaba vieja (otro cliente compró
+  antes), la compra se rechaza con el motivo y la vista se actualiza.
+- **Cada compra de Q unidades es atómica.** Primero se simula todo sobre copias: cobro en objetos, salida del stock, entrada en el
   inventario del cliente y en la caja de ingresos. Si algo falta o no cabe, se cancela sin cambiar nada. Si todo
   cuadra, se cobra el dinero (lo único que aún podría fallar) y se vuelcan las copias sobre lo real en el mismo tick.
   Cerrar la pantalla o desconectarse no puede dejar una compra a medias.
@@ -164,6 +191,27 @@ Carga Cobblemon y CobbleDollars solo en la ejecución, nunca en el jar. Hacen fa
 
 ## Pruebas ya hechas (automáticas, en servidor y cliente de desarrollo)
 
+Versión con 54 huecos, tema nuevo y ventana de compra (cliente en español, ventana de 1280×720, la escala de interfaz
+más ajustada: 240 de alto):
+
+| Prueba | Fabric | NeoForge |
+|---|---|---|
+| Las 4 pantallas y la ventana de compra caben y se ven bien | ✅ | solo la ventana de compra |
+| Compra múltiple con dinero, «Máx» limitado por el stock: importe y stock exactos | ✅ | ✅ |
+| Compra múltiple por trueque, «Máx» limitado por tus objetos o por el stock | ✅ | ✅ |
+| «Máx» limitado por el saldo, por el sitio del inventario y por la caja de ingresos llena | ✅ | |
+| Inventario lleno o caja llena: aviso en rojo y «Confirmar» bloqueado | ✅ | |
+| Cancelar no cobra nada | ✅ | |
+| Paquetes manipulados (cantidad 0, negativa, mayor que el tope o que el stock, oferta inexistente, caja llena): no cambia nada | ✅ | |
+| Tienda de admin: compra múltiple limitada por el inventario | ✅ | |
+| Stock en los huecos 28-54; tienda con el formato antiguo de 27 huecos carga igual | ✅ | |
+| Romper y recolocar con los 54 huecos llenos: stock, dinero, dueño y ofertas intactos | ✅ | |
+| El inventario del cliente coincide con el del servidor tras comprar (también el inventario principal, no solo la barra) | ✅ | |
+| El saldo del escaparate se actualiza solo si cambia con la tienda abierta | ✅ | |
+| Arranca sin Cobblemon ni CobbleDollars (solo trueque) | ✅ | ✅ (servidor) |
+
+Versión 1.0.0:
+
 | Prueba | Fabric | NeoForge |
 |---|---|---|
 | Compila y arranca (servidor y cliente) sin Cobblemon ni CobbleDollars: solo trueque, sin errores | ✅ | ✅ |
@@ -182,24 +230,33 @@ Carga Cobblemon y CobbleDollars solo en la ejecución, nunca en el jar. Hacen fa
 
 ## Pruebas manuales (en cada loader)
 
-Hacen falta dos jugadores: **A** (dueño) y **B** (cliente).
+Hacen falta dos jugadores: **A** (dueño) y **B** (cliente), y CobbleDollars instalado salvo donde se diga.
 
-1. **Comprar con dinero** (con CobbleDollars instalado): A coloca una tienda, crea una oferta, elige «Precio: dinero»,
-   escribe 50, pulsa «Fijar» y mete stock. B, con al menos 50, compra. Comprueba que el saldo de B baja 50, que B
-   recibe el objeto y que la «Caja de ingresos» de A tiene 50. A pulsa «Retirar» y su saldo sube 50.
-2. **Comprar con trueque:** A crea una oferta con «Precio: objetos» y pone, por ejemplo, 3 de hierro en la primera
-   ranura de precio. B, con 3 de hierro, compra. B pierde el hierro y recibe el objeto; el hierro aparece en la caja de
-   ingresos de A.
-3. **Stock agotado:** B compra hasta vaciar el stock. El botón pasa a «Sin stock» y la oferta sigue visible. A recibe
-   un aviso en el chat y ve el contador en rojo en su panel. A rellena el stock y B puede volver a comprar.
-4. **Inventario lleno:** B llena su inventario con objetos distintos e intenta comprar. Debe salir «Tu inventario está
-   lleno», sin cobrar nada y sin tirar nada al suelo.
-5. **Romper la tienda:** B intenta romperla en supervivencia y no puede. A la rompe: el objeto va a su inventario y el
-   tooltip muestra ofertas, stock e ingresos. A la coloca en otro sitio y todo sigue igual.
-6. **Reiniciar el servidor:** tras reiniciar, las ofertas, el stock, los ingresos y el dueño siguen igual.
-7. **Sin CobbleDollars:** quítalo (y Cobblemon). El mod arranca sin errores y `/sf_shops economy` dice que no hay
-   proveedor. Las ofertas con dinero no aparecen a los clientes, el botón de precio no deja elegir dinero y el
-   trueque sigue funcionando.
-8. **Sin Cobblemon:** igual que el anterior; el mod no depende de Cobblemon para nada.
-9. **Tienda de administrador:** `/sf_shops give admin`. Colócala, configúrala con Mayúsculas + clic derecho y compra
-   varias veces: stock ilimitado. Un jugador sin permisos no puede gestionarla ni romperla.
+1. **Dinero, 1 compra:** A crea una oferta (p. ej. 16 troncos), elige «Dinero», escribe 50, pulsa «Fijar» y mete stock.
+   B pulsa «Comprar»: la ventana enseña «Recibes 16», «Pagas 50» y su saldo antes → después. B confirma: el saldo baja
+   50, recibe 16 troncos y la caja de ingresos de A tiene 50.
+2. **Dinero, varias compras:** B pone 3 con `+` y confirma: paga 150 y recibe 48.
+3. **Trueque, 1 y varias:** A crea una oferta con «Objetos» y 3 de hierro como precio. B (con 9 de hierro) compra 1 y
+   luego 2: pierde 3 y 6 de hierro, y la ventana enseña «Tienes 9→6» antes de confirmar. El hierro aparece en la caja
+   de A.
+4. **Máx:** B pulsa «Máx» y comprueba que pone el menor límite. Debajo sale el motivo («lo limita el stock / tu dinero /
+   tus objetos / el sitio en tu inventario»).
+5. **Límite por stock:** A deja stock para 2 compras; «Máx» pone 2 y `+` no deja pasar de ahí.
+6. **Límite por saldo:** B con dinero para 2 compras; «Máx» pone 2.
+7. **Inventario lleno:** B llena el inventario. La ventana dice «No cabe en tu inventario» en rojo y «Confirmar» está
+   bloqueado. Con sitio para pocas compras, «Máx» se queda en esas.
+8. **Cancelar:** B abre la ventana, pone 5 y pulsa «Cancelar» (prueba también la X y Esc): no se cobra nada.
+9. **Stock agotado:** B compra todo. La oferta queda atenuada con «Sin stock», A recibe el aviso en el chat y ve el chip
+   rojo en su panel. A rellena el stock y B puede volver a comprar.
+10. **Tienda antigua:** con un mundo que tenga tiendas hechas con la 1.0.0 (27 huecos), instala esta versión y abre una:
+    el stock y los ingresos siguen ahí, y ahora tiene 54 huecos.
+11. **Romper y recolocar con el stock lleno:** A llena los 54 huecos, rompe la tienda (el objeto va a su inventario y el
+    tooltip muestra el contenido) y la coloca en otro sitio: todo sigue igual.
+12. **Tienda de administrador:** `/sf_shops give admin`, configúrala con Mayúsculas + clic derecho **con la mano vacía**
+    y compra varias de golpe: stock ilimitado; «Máx» lo limitan tu dinero, tu inventario o el tope de 64. Un jugador
+    sin permisos no puede gestionarla ni romperla.
+13. **Sin CobbleDollars:** quítalo (y Cobblemon). El mod arranca sin errores y `/sf_shops economy` dice que no hay
+    proveedor. Las ofertas con dinero no aparecen a los clientes, el botón «Dinero» está bloqueado y el trueque (también
+    varias compras de golpe) sigue funcionando.
+14. **Sin Cobblemon:** igual que el anterior; el mod no depende de Cobblemon para nada.
+15. **Reiniciar el servidor:** tras reiniciar, las ofertas, el stock, los ingresos y el dueño siguen igual.
