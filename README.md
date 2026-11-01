@@ -64,7 +64,7 @@ dedicado y en un jugador.
   - El botón de precio cambia entre dinero y objetos. El precio en dinero se escribe en la casilla y se fija con
     «Fijar» o con Enter.
   - `<` y `>` cambian de oferta, `+` crea una y `-` borra la seleccionada.
-  - Con Mayúsculas + clic en tu inventario, los objetos van al **stock** (27 huecos). En la tienda de administrador,
+  - Con Mayúsculas + clic en tu inventario, los objetos van al **stock** (54 huecos). En la tienda de administrador,
     lo ponen como objeto que se vende.
 - **Comparación del trueque:** por defecto el objeto entregado debe ser idéntico al pedido (tipo y componentes). Con
   `barterMatchComponents: false` basta con que sea el mismo tipo.

@@ -23,7 +23,9 @@ import net.minecraft.world.item.ItemStack;
 public class IncomeMenu extends AbstractShopMenu {
 	public static final int BUTTON_WITHDRAW_MONEY = 0;
 	public static final int INCOME_Y = 30;
-	public static final int INVENTORY_Y = 120;
+	/** Linea del dinero acumulado y boton "Retirar", debajo de los objetos. */
+	public static final int MONEY_Y = INCOME_Y + ShopBlockEntity.ROWS * 18 + 4;
+	public static final int INVENTORY_Y = MONEY_Y + 36;
 
 	/** Cliente. */
 	public IncomeMenu(int containerId, Inventory inventory, ShopOpenData data) {
@@ -37,7 +39,7 @@ public class IncomeMenu extends AbstractShopMenu {
 
 	private IncomeMenu(int containerId, Inventory inventory, net.minecraft.core.BlockPos pos, ShopBlockEntity shop, ShopView view, Container income) {
 		super(ModContent.INCOME_MENU.get(), containerId, pos, shop, view);
-		for (int row = 0; row < 3; row++) {
+		for (int row = 0; row < ShopBlockEntity.ROWS; row++) {
 			for (int col = 0; col < 9; col++) {
 				addSlot(new Slot(income, col + row * 9, 8 + col * 18, INCOME_Y + row * 18) {
 					@Override

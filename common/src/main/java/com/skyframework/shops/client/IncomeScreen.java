@@ -22,7 +22,7 @@ public class IncomeScreen extends ShopScreenBase<IncomeMenu> {
 		super.init();
 		withdraw = addRenderableWidget(Button.builder(Component.translatable("sf_shops.gui.withdraw"),
 						b -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, IncomeMenu.BUTTON_WITHDRAW_MONEY))
-				.bounds(leftPos + 110, topPos + IncomeMenu.INCOME_Y + 56, 58, 20).build());
+				.bounds(leftPos + 110, topPos + IncomeMenu.MONEY_Y, 58, 20).build());
 		onViewUpdated();
 	}
 
@@ -47,7 +47,7 @@ public class IncomeScreen extends ShopScreenBase<IncomeMenu> {
 				? Component.translatable("sf_shops.gui.income_money", menu.view().incomeMoney())
 				: Component.translatable("sf_shops.gui.money_disabled");
 		// Con dinero el boton "Retirar" ocupa la derecha (desde x = 110).
-		drawClipped(graphics, money, 8, IncomeMenu.INCOME_Y + 62, menu.view().moneyAvailable() ? 98 : imageWidth - 16, 0x404040);
+		drawClipped(graphics, money, 8, IncomeMenu.MONEY_Y + 6, menu.view().moneyAvailable() ? 98 : imageWidth - 16, 0x404040);
 		graphics.drawString(font, playerInventoryTitle, 8, inventoryLabelY, 0x404040, false);
 	}
 }

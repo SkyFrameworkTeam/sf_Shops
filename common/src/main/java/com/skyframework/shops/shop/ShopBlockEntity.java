@@ -27,8 +27,15 @@ import java.util.UUID;
  * meter ni sacar nada.
  */
 public class ShopBlockEntity extends BlockEntity {
-	public static final int STOCK_SIZE = 27;
-	public static final int INCOME_SIZE = 27;
+	/**
+	 * Huecos del stock y de la caja de ingresos (multiplo de 9). Cambiarlo es seguro hacia arriba: el NBT guarda cada
+	 * objeto con su numero de hueco, asi que las tiendas antiguas (27) cargan igual. Bajarlo perderia lo de los huecos
+	 * que dejan de existir.
+	 */
+	public static final int SLOTS = 54;
+	public static final int ROWS = SLOTS / 9;
+	public static final int STOCK_SIZE = SLOTS;
+	public static final int INCOME_SIZE = SLOTS;
 
 	private UUID owner;
 	private String ownerName = "";

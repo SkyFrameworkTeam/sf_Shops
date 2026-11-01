@@ -38,7 +38,7 @@ public class ManageMenu extends AbstractShopMenu {
 	public static final int TEMPLATE_Y = 40;
 	public static final int BARTER_X = 104;
 	public static final int STOCK_Y = 98;
-	public static final int INVENTORY_Y = 166;
+	public static final int INVENTORY_Y = STOCK_Y + ShopBlockEntity.ROWS * 18 + 14;
 
 	private final boolean admin;
 	private final Container templates = new SimpleContainer(TEMPLATE_SLOTS);
@@ -64,7 +64,7 @@ public class ManageMenu extends AbstractShopMenu {
 			addSlot(new TemplateSlot(templates, 1 + i, BARTER_X + i * 18, TEMPLATE_Y));
 		}
 		if (!admin) {
-			for (int row = 0; row < 3; row++) {
+			for (int row = 0; row < ShopBlockEntity.ROWS; row++) {
 				for (int col = 0; col < 9; col++) {
 					addSlot(new Slot(stock, col + row * 9, 8 + col * 18, STOCK_Y + row * 18));
 				}
