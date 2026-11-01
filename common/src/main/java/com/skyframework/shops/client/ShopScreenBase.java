@@ -3,13 +3,11 @@ package com.skyframework.shops.client;
 import com.skyframework.shops.menu.AbstractShopMenu;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.FormattedText;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 
-/** Base de las pantallas: fondo estilo inventario vanilla dibujado por codigo y una linea de mensajes abajo. */
+/** Base de las pantallas: fondo del mundo oscurecido, panel del tema y una linea de mensajes debajo del panel. */
 public abstract class ShopScreenBase<M extends AbstractShopMenu> extends AbstractContainerScreen<M> {
 	private static final int MESSAGE_TICKS = 80;
 
@@ -38,51 +36,59 @@ public abstract class ShopScreenBase<M extends AbstractShopMenu> extends Abstrac
 	}
 
 	@Override
+	public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+		graphics.fill(0, 0, width, height, ShopTheme.DIM);
+		renderBg(graphics, partialTick, mouseX, mouseY);
+	}
+
+	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		super.render(graphics, mouseX, mouseY, partialTick);
+		renderOverlay(graphics, mouseX, mouseY, partialTick);
 		if (messageTicks > 0 && message != null) {
 			int width = font.width(message);
 			int x = leftPos + (imageWidth - width) / 2;
 			int y = topPos + imageHeight + 4;
-			graphics.fill(x - 4, y - 3, x + width + 4, y + 11, 0xC0000000);
-			graphics.drawString(font, message, x, y, 0xFFFFFF, true);
+			graphics.pose().pushPose();
+			graphics.pose().translate(0, 0, 500);
+			graphics.fill(x - 6, y - 4, x + width + 6, y + 12, ShopTheme.OUTLINE);
+			graphics.fill(x - 5, y - 3, x + width + 5, y + 11, ShopTheme.CARD);
+			graphics.drawString(font, message, x, y, ShopTheme.TEXT, false);
+			graphics.pose().popPose();
 		}
-		renderTooltip(graphics, mouseX, mouseY);
+		if (!overlayOpen()) {
+			renderTooltip(graphics, mouseX, mouseY);
+		}
 	}
 
-	/** Texto recortado con "..." si no cabe en maxWidth. Coordenadas relativas al panel (dentro de renderLabels). */
+	/** Capa encima de todo (ventana de compra). */
+	protected void renderOverlay(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+	}
+
+	protected boolean overlayOpen() {
+		return false;
+	}
+
+	/** Etiquetas propias: no se usan las de vanilla (titulo e "Inventario" en gris). */
+	@Override
+	protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
+	}
+
+	/** Texto recortado con "..." si no cabe. Coordenadas relativas al panel (dentro de renderLabels). */
 	protected void drawClipped(GuiGraphics graphics, Component text, int x, int y, int maxWidth, int color) {
-		if (font.width(text) <= maxWidth) {
-			graphics.drawString(font, text, x, y, color, false);
-			return;
+		ShopTheme.clipped(graphics, font, text, x, y, maxWidth, color);
+	}
+
+	/** Dibuja el hueco de las ranuras del menu desde {@code from} (las anteriores las dibuja cada pantalla). */
+	protected void drawSlots(GuiGraphics graphics, int from) {
+		for (int i = from; i < menu.slots.size(); i++) {
+			Slot slot = menu.slots.get(i);
+			ShopTheme.slot(graphics, leftPos + slot.x, topPos + slot.y);
 		}
-		FormattedText cut = font.substrByWidth(text, Math.max(0, maxWidth - font.width("...")));
-		graphics.drawString(font, Language.getInstance().getVisualOrder(FormattedText.composite(cut, FormattedText.of("..."))), x, y, color, false);
 	}
 
-	/** Panel con borde, como los inventarios de vanilla. */
-	protected static void drawPanel(GuiGraphics graphics, int x, int y, int width, int height) {
-		graphics.fill(x, y, x + width, y + height, 0xFF000000);
-		graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, 0xFFC6C6C6);
-		graphics.fill(x + 1, y + 1, x + width - 2, y + 2, 0xFFFFFFFF);
-		graphics.fill(x + 1, y + 1, x + 2, y + height - 2, 0xFFFFFFFF);
-		graphics.fill(x + 2, y + height - 2, x + width - 1, y + height - 1, 0xFF555555);
-		graphics.fill(x + width - 2, y + 2, x + width - 1, y + height - 1, 0xFF555555);
-	}
-
-	/** Hueco de ranura de 18x18 en (x, y) = esquina de la ranura - 1. */
-	protected static void drawSlot(GuiGraphics graphics, int x, int y) {
-		graphics.fill(x, y, x + 18, y + 18, 0xFF8B8B8B);
-		graphics.fill(x, y, x + 17, y + 1, 0xFF373737);
-		graphics.fill(x, y, x + 1, y + 17, 0xFF373737);
-		graphics.fill(x + 1, y + 17, x + 18, y + 18, 0xFFFFFFFF);
-		graphics.fill(x + 17, y + 1, x + 18, y + 18, 0xFFFFFFFF);
-	}
-
-	/** Dibuja el hueco de todas las ranuras del menu. */
-	protected void drawAllSlots(GuiGraphics graphics) {
-		for (Slot slot : menu.slots) {
-			drawSlot(graphics, leftPos + slot.x - 1, topPos + slot.y - 1);
-		}
+	protected ThemedButton closeButton(int x, int y) {
+		return ThemedButton.of(x, y, 14, 14, Component.literal("x"), ThemedButton.Style.NORMAL, b -> onClose())
+				.withTooltip(Component.translatable("sf_shops.gui.close"));
 	}
 }

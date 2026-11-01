@@ -19,21 +19,21 @@ public final class ShopMenus {
 	}
 
 	public static void openShop(ServerPlayer player, ShopBlockEntity shop) {
-		ShopView view = shop.view(player.server, false);
+		ShopView view = shop.view(player, false);
 		SfShops.platform().openMenu(player,
 				new SimpleMenuProvider((id, inventory, p) -> new ShopMenu(id, inventory, shop, view), title(shop)),
 				new ShopOpenData(shop.getBlockPos(), view));
 	}
 
 	public static void openManage(ServerPlayer player, ShopBlockEntity shop) {
-		ShopView view = shop.view(player.server, true);
+		ShopView view = shop.view(player, true);
 		SfShops.platform().openMenu(player,
 				new SimpleMenuProvider((id, inventory, p) -> new ManageMenu(id, inventory, shop, view), title(shop)),
 				new ShopOpenData(shop.getBlockPos(), view));
 	}
 
 	public static void openIncome(ServerPlayer player, ShopBlockEntity shop) {
-		ShopView view = shop.view(player.server, true);
+		ShopView view = shop.view(player, true);
 		SfShops.platform().openMenu(player,
 				new SimpleMenuProvider((id, inventory, p) -> new IncomeMenu(id, inventory, shop, view),
 						Component.translatable("sf_shops.title.income")),

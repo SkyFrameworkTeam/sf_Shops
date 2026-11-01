@@ -1,11 +1,10 @@
 package com.skyframework.shops.client;
 
 import com.skyframework.shops.menu.ShopMenu;
+import com.skyframework.shops.registry.ModContent;
 import com.skyframework.shops.shop.Offer;
 import com.skyframework.shops.shop.ShopView;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -14,27 +13,31 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Escaparate: lista de ofertas (objeto x cantidad, precio, estado) con un boton "Comprar" por fila. Si una oferta no
- * tiene stock se sigue mostrando, con el boton bloqueado y el texto "Sin stock".
+ * Escaparate: cabecera (icono, titulo, saldo, X) y lista de ofertas en filas (objeto, flecha, precio y boton
+ * "Comprar"). Las ofertas sin stock se ven atenuadas con el boton gris "Sin stock".
  */
 public class ShopScreen extends ShopScreenBase<ShopMenu> {
+	private static final int W = 280;
 	private static final int ROWS = 6;
-	private static final int ROW_HEIGHT = 24;
-	private static final int LIST_Y = 20;
-	private static final int BUTTON_WIDTH = 54;
+	private static final int ROW_HEIGHT = 26;
+	private static final int LIST_Y = 38;
+	private static final int BUTTON_WIDTH = 64;
+	private static final int FOOTER = 28;
 
-	private final List<Button> buyButtons = new ArrayList<>();
+	private final List<ThemedButton> buyButtons = new ArrayList<>();
 	private int scroll;
+	private ItemStack hoveredStack = ItemStack.EMPTY;
 
 	public ShopScreen(ShopMenu menu, Inventory inventory, Component title) {
 		super(menu, inventory, title);
-		imageWidth = 248;
-		imageHeight = LIST_Y + ROWS * ROW_HEIGHT + 10;
+		imageWidth = W;
+		imageHeight = LIST_Y + ROWS * ROW_HEIGHT + FOOTER;
 	}
 
 	@Override
 	protected void init() {
 		super.init();
+		addRenderableWidget(closeButton(leftPos + W - 22, topPos + 8));
 		rebuildButtons();
 	}
 
@@ -45,25 +48,29 @@ public class ShopScreen extends ShopScreenBase<ShopMenu> {
 		rebuildButtons();
 	}
 
+	private int buttonX() {
+		return W - 12 - BUTTON_WIDTH;
+	}
+
 	private void rebuildButtons() {
 		buyButtons.forEach(this::removeWidget);
 		buyButtons.clear();
 		List<ShopView.Entry> offers = menu.view().offers();
 		for (int row = 0; row < ROWS && scroll + row < offers.size(); row++) {
 			ShopView.Entry entry = offers.get(scroll + row);
-			boolean available = !entry.outOfStock();
-			// Sin stock el boton queda bloqueado; el motivo ya se lee en rojo a su izquierda.
-			Button button = Button.builder(Component.translatable("sf_shops.gui.buy"),
-							b -> minecraft.gameMode.handleInventoryButtonClick(menu.containerId, entry.index()))
-					.bounds(leftPos + buttonX(), topPos + LIST_Y + row * ROW_HEIGHT + 2, BUTTON_WIDTH, 20)
-					.build();
-			button.active = available;
+			ThemedButton button = ThemedButton.of(leftPos + buttonX(), topPos + LIST_Y + row * ROW_HEIGHT + 2, BUTTON_WIDTH, 20,
+					Component.translatable("sf_shops.gui.buy"), ThemedButton.Style.GREEN, b -> onBuy(entry));
+			button.active = !entry.outOfStock();
+			button.setDisabledMessage(Component.translatable("sf_shops.gui.out_of_stock"));
+			button.withTooltip(entry.available() < 0
+					? Component.translatable("sf_shops.gui.unlimited_purchases")
+					: Component.translatable("sf_shops.gui.remaining_purchases", entry.available()));
 			buyButtons.add(addRenderableWidget(button));
 		}
 	}
 
-	private int buttonX() {
-		return imageWidth - 8 - BUTTON_WIDTH;
+	protected void onBuy(ShopView.Entry entry) {
+		minecraft.gameMode.handleInventoryButtonClick(menu.containerId, entry.index());
 	}
 
 	@Override
@@ -78,55 +85,98 @@ public class ShopScreen extends ShopScreenBase<ShopMenu> {
 	}
 
 	@Override
-	protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-		drawPanel(graphics, leftPos, topPos, imageWidth, imageHeight);
-		for (int row = 0; row < ROWS; row++) {
-			int y = topPos + LIST_Y + row * ROW_HEIGHT;
-			graphics.fill(leftPos + 6, y, leftPos + imageWidth - 6, y + ROW_HEIGHT - 1, row % 2 == 0 ? 0xFFB8B8B8 : 0xFFAFAFAF);
+	protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
+		int x = leftPos;
+		int y = topPos;
+		ShopTheme.panel(g, x, y, imageWidth, imageHeight);
+		ShopTheme.card(g, x + 8, y + 8, 24, 24);
+		List<ShopView.Entry> offers = menu.view().offers();
+		for (int row = 0; row < ROWS && scroll + row < offers.size(); row++) {
+			ShopTheme.card(g, x + 8, y + LIST_Y + row * ROW_HEIGHT, W - 16, ROW_HEIGHT - 2);
 		}
 	}
 
 	@Override
-	protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-		List<ShopView.Entry> offers = menu.view().offers();
-		String pages = offers.size() > ROWS ? (scroll + 1) + "-" + Math.min(offers.size(), scroll + ROWS) + "/" + offers.size() : "";
-		if (!pages.isEmpty()) {
-			graphics.drawString(font, pages, imageWidth - 8 - font.width(pages), 6, 0x606060, false);
+	protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
+		ShopView view = menu.view();
+		List<ShopView.Entry> offers = view.offers();
+		g.renderItem(new ItemStack(view.admin() ? ModContent.ADMIN_SHOP_ITEM.get() : ModContent.PLAYER_SHOP_ITEM.get()), 12, 12);
+
+		// Saldo (si hay economia) a la izquierda de la X.
+		int titleRight = W - 28;
+		if (view.balance() >= 0) {
+			int chipW = ShopTheme.moneyWidth(font, view.balance()) + 10;
+			int chipX = W - 28 - chipW;
+			g.fill(chipX, 9, chipX + chipW, 23, ShopTheme.OUTLINE);
+			g.fill(chipX + 1, 10, chipX + chipW - 1, 22, ShopTheme.CARD);
+			ShopTheme.money(g, font, view.balance(), chipX + 5, 12, ShopTheme.GOLD);
+			titleRight = chipX - 4;
 		}
-		drawClipped(graphics, title, 8, 6, imageWidth - 16 - (pages.isEmpty() ? 0 : font.width(pages) + 6), 0x404040);
+		Component header = view.admin()
+				? Component.translatable("sf_shops.gui.header_admin")
+				: Component.translatable("sf_shops.gui.header_player", view.ownerName());
+		drawClipped(g, header, 38, 10, titleRight - 38, ShopTheme.ACCENT);
+		Component subtitle = Component.translatable(view.admin() ? "sf_shops.gui.subtitle_admin" : "sf_shops.gui.subtitle_player", offers.size());
+		drawClipped(g, subtitle, 38, 21, titleRight - 38, ShopTheme.TEXT_2);
+
 		if (offers.isEmpty()) {
-			graphics.drawString(font, Component.translatable("sf_shops.gui.no_offers"), 10, LIST_Y + 8, 0x606060, false);
-			return;
+			ShopTheme.centered(g, font, Component.translatable("sf_shops.gui.no_offers"), 8, LIST_Y + 30, W - 16, ShopTheme.TEXT_2);
 		}
 		for (int row = 0; row < ROWS && scroll + row < offers.size(); row++) {
 			ShopView.Entry entry = offers.get(scroll + row);
 			Offer offer = entry.offer();
 			int y = LIST_Y + row * ROW_HEIGHT;
-			Component status = entry.available() < 0
-					? Component.translatable("sf_shops.gui.infinite")
-					: entry.outOfStock()
-							? Component.translatable("sf_shops.gui.out_of_stock").withStyle(ChatFormatting.RED)
-							: Component.translatable("sf_shops.gui.available", entry.available());
-			// Estado pegado al boton por la derecha; el precio usa el hueco que queda.
-			int statusX = buttonX() - 6 - font.width(status);
-			graphics.drawString(font, status, statusX, y + 8, 0x404040, false);
-			drawItem(graphics, offer.result(), 10, y + 4, mouseX, mouseY);
-			graphics.drawString(font, "→", 32, y + 8, 0x404040, false);
+			drawItem(g, offer.result(), 14, y + 4, mouseX, mouseY, true);
+			g.drawString(font, "→", 34, y + 8, ShopTheme.TEXT_2, false);
 			if (offer.priceType() == Offer.PriceType.MONEY) {
-				drawClipped(graphics, Component.literal(entry.moneyText()), 44, y + 8, statusX - 6 - 44, 0x8A6A00);
+				ShopTheme.money(g, font, offer.money(), 46, y + 8, ShopTheme.GOLD);
 			} else {
-				List<ItemStack> barter = offer.barterItems();
-				for (int i = 0; i < barter.size(); i++) {
-					drawItem(graphics, barter.get(i), 44 + i * 20, y + 4, mouseX, mouseY);
-				}
+				drawBarter(g, offer.barterItems(), 1, 46, y + 4, mouseX, mouseY);
 			}
+			if (entry.outOfStock()) {
+				// Fila al 70 %: velo del color del panel por encima de iconos y textos (no del boton).
+				g.pose().pushPose();
+				g.pose().translate(0, 0, 300);
+				g.fill(10, y + 2, buttonX() - 2, y + ROW_HEIGHT - 4, 0x4D211A14);
+				g.pose().popPose();
+			}
+		}
+		int legendWidth = W - 20;
+		int footerY = LIST_Y + ROWS * ROW_HEIGHT + 2;
+		if (offers.size() > ROWS) {
+			String pages = (scroll + 1) + "-" + Math.min(offers.size(), scroll + ROWS) + "/" + offers.size();
+			g.drawString(font, pages, W - 10 - font.width(pages), footerY, ShopTheme.TEXT_2, false);
+			legendWidth -= font.width(pages) + 6;
+		}
+		// Leyenda en una o dos lineas segun el idioma.
+		List<net.minecraft.util.FormattedCharSequence> lines = font.split(Component.translatable("sf_shops.gui.legend"), legendWidth);
+		for (int i = 0; i < Math.min(2, lines.size()); i++) {
+			g.drawString(font, lines.get(i), 10, footerY + i * 10, ShopTheme.TEXT_2, false);
 		}
 	}
 
-	/** Objeto con su cantidad y tooltip al pasar el raton. Coordenadas relativas al panel. */
-	private void drawItem(GuiGraphics graphics, ItemStack stack, int x, int y, int mouseX, int mouseY) {
-		graphics.renderItem(stack, x, y);
-		graphics.renderItemDecorations(font, stack, x, y);
+	/** Objetos de trueque como icono + "x N" (N multiplicado), separados por "+". {@code iconY}: arriba del icono. */
+	protected int drawBarter(GuiGraphics g, List<ItemStack> items, int multiplier, int x, int iconY, int mouseX, int mouseY) {
+		for (int i = 0; i < items.size(); i++) {
+			ItemStack stack = items.get(i);
+			if (i > 0) {
+				g.drawString(font, "+", x, iconY + 4, ShopTheme.TEXT_2, false);
+				x += font.width("+") + 4;
+			}
+			drawItem(g, stack, x, iconY, mouseX, mouseY, false);
+			String count = "x" + (long) stack.getCount() * multiplier;
+			g.drawString(font, count, x + 18, iconY + 4, ShopTheme.TEXT, false);
+			x += 18 + font.width(count) + 4;
+		}
+		return x;
+	}
+
+	/** Objeto con tooltip al pasar el raton. Coordenadas relativas al panel. */
+	protected void drawItem(GuiGraphics g, ItemStack stack, int x, int y, int mouseX, int mouseY, boolean withCount) {
+		g.renderItem(stack, x, y);
+		if (withCount) {
+			g.renderItemDecorations(font, stack, x, y);
+		}
 		int absX = leftPos + x;
 		int absY = topPos + y;
 		if (mouseX >= absX && mouseX < absX + 16 && mouseY >= absY && mouseY < absY + 16) {
@@ -134,14 +184,12 @@ public class ShopScreen extends ShopScreenBase<ShopMenu> {
 		}
 	}
 
-	private ItemStack hoveredStack = ItemStack.EMPTY;
-
 	@Override
-	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		hoveredStack = ItemStack.EMPTY;
-		super.render(graphics, mouseX, mouseY, partialTick);
-		if (!hoveredStack.isEmpty()) {
-			graphics.renderTooltip(font, hoveredStack, mouseX, mouseY);
+		super.render(g, mouseX, mouseY, partialTick);
+		if (!hoveredStack.isEmpty() && !overlayOpen()) {
+			g.renderTooltip(font, hoveredStack, mouseX, mouseY);
 		}
 	}
 }

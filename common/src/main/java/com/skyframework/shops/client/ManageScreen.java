@@ -4,33 +4,40 @@ import com.skyframework.shops.SfShops;
 import com.skyframework.shops.menu.ManageMenu;
 import com.skyframework.shops.network.ShopNetwork;
 import com.skyframework.shops.shop.Offer;
+import com.skyframework.shops.shop.ShopBlockEntity;
 import com.skyframework.shops.shop.ShopView;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
 
 /**
- * Panel de gestion. Arriba se edita la oferta seleccionada: objeto que se vende (ranura de la izquierda, la cantidad
- * del objeto es la que se vende por compra), tipo de precio y precio (dinero o hasta 3 objetos). Debajo, el stock
- * (tienda de jugador) y el inventario. Las ofertas sin stock se marcan en rojo.
+ * Panel del dueno. Columna izquierda: editor de la oferta seleccionada (navegacion, lo que se vende, tipo de precio,
+ * dinero o trueque, estado) y debajo el inventario. Columna derecha: stock (6 x 9) y la caja de ingresos. En la tienda
+ * de administrador la columna derecha solo explica que el stock es infinito.
  */
 public class ManageScreen extends ShopScreenBase<ManageMenu> {
-	private Button priceTypeButton;
+	private static final int W = 356;
+	private static final int LEFT = 10;
+	private static final int LEFT_W = 164;
+	private static final int RIGHT = 182;
+	private static final int RIGHT_W = 166;
+
+	private ThemedButton moneyMode;
+	private ThemedButton barterMode;
 	private EditBox moneyBox;
-	private Button moneyOk;
+	private ThemedButton moneyOk;
+	private ThemedButton incomeButton;
 	private int lastSelected = -1;
 
 	public ManageScreen(ManageMenu menu, Inventory inventory, Component title) {
 		super(menu, inventory, title);
-		imageWidth = 176;
-		imageHeight = ManageMenu.INVENTORY_Y + 82;
-		inventoryLabelY = ManageMenu.INVENTORY_Y - 11;
+		imageWidth = W;
+		imageHeight = 238;
 	}
 
 	@Override
@@ -38,34 +45,49 @@ public class ManageScreen extends ShopScreenBase<ManageMenu> {
 		super.init();
 		int x = leftPos;
 		int y = topPos;
-		addRenderableWidget(small("<", ManageMenu.BUTTON_PREV, x + 92, y + 16, "sf_shops.gui.prev"));
-		addRenderableWidget(small(">", ManageMenu.BUTTON_NEXT, x + 112, y + 16, "sf_shops.gui.next"));
-		addRenderableWidget(small("+", ManageMenu.BUTTON_ADD, x + 132, y + 16, "sf_shops.gui.add_offer"));
-		addRenderableWidget(small("-", ManageMenu.BUTTON_DELETE, x + 152, y + 16, "sf_shops.gui.delete_offer"));
-		priceTypeButton = addRenderableWidget(Button.builder(Component.empty(), b -> click(ManageMenu.BUTTON_TOGGLE_PRICE))
-				.bounds(x + 28, y + ManageMenu.TEMPLATE_Y - 2, 72, 20)
-				.tooltip(Tooltip.create(Component.translatable("sf_shops.gui.price_type_tooltip"))).build());
-		moneyBox = addRenderableWidget(new EditBox(font, x + 9, y + 63, 90, 14, Component.translatable("sf_shops.gui.price")));
-		moneyBox.setHint(Component.translatable("sf_shops.gui.price_hint").withStyle(ChatFormatting.DARK_GRAY));
+		addRenderableWidget(closeButton(x + W - 22, y + 6));
+		addRenderableWidget(button(x + LEFT, y + 24, 16, "<", ThemedButton.Style.NORMAL, ManageMenu.BUTTON_PREV, "sf_shops.gui.prev"));
+		addRenderableWidget(button(x + LEFT + 18, y + 24, 16, ">", ThemedButton.Style.NORMAL, ManageMenu.BUTTON_NEXT, "sf_shops.gui.next"));
+		addRenderableWidget(button(x + LEFT + LEFT_W - 34, y + 24, 16, "+", ThemedButton.Style.GREEN, ManageMenu.BUTTON_ADD, "sf_shops.gui.add_offer"));
+		addRenderableWidget(button(x + LEFT + LEFT_W - 16, y + 24, 16, "-", ThemedButton.Style.RED, ManageMenu.BUTTON_DELETE, "sf_shops.gui.delete_offer"));
+
+		moneyMode = addRenderableWidget(ThemedButton.of(x + 60, y + 74, 56, 14, Component.translatable("sf_shops.gui.price_money"),
+				ThemedButton.Style.NORMAL, b -> setPriceType(Offer.PriceType.MONEY)));
+		barterMode = addRenderableWidget(ThemedButton.of(x + 118, y + 74, 56, 14, Component.translatable("sf_shops.gui.price_barter"),
+				ThemedButton.Style.NORMAL, b -> setPriceType(Offer.PriceType.BARTER)));
+
+		moneyBox = addRenderableWidget(new EditBox(font, x + 27, y + 96, 100, 9, Component.translatable("sf_shops.gui.price")));
+		moneyBox.setBordered(false);
+		moneyBox.setTextColor(ShopTheme.TEXT);
+		moneyBox.setTextColorUneditable(ShopTheme.DISABLED_TEXT);
+		moneyBox.setHint(Component.translatable("sf_shops.gui.price_hint").withColor(0x7D6E5C));
 		moneyBox.setFilter(text -> text.isEmpty() || text.matches("\\d{0,15}"));
 		moneyBox.setMaxLength(15);
-		moneyOk = addRenderableWidget(Button.builder(Component.translatable("sf_shops.gui.set"), b -> sendMoney())
-				.bounds(x + 102, y + 60, 30, 20).build());
+		moneyOk = addRenderableWidget(ThemedButton.of(x + 134, y + 92, 40, 16, Component.translatable("sf_shops.gui.set"),
+				ThemedButton.Style.GREEN, b -> sendMoney()));
+
 		if (!menu.isAdminShop()) {
-			addRenderableWidget(Button.builder(Component.translatable("sf_shops.gui.income"), b -> click(ManageMenu.BUTTON_INCOME))
-					.bounds(x + 96, y + ManageMenu.STOCK_Y - 16, 72, 14).build());
+			incomeButton = addRenderableWidget(ThemedButton.of(x + RIGHT, y + 160, RIGHT_W, 20, Component.empty(),
+					ThemedButton.Style.GOLD, b -> click(ManageMenu.BUTTON_INCOME)));
 		}
 		lastSelected = -1;
 		onViewUpdated();
 	}
 
-	private Button small(String label, int id, int x, int y, String tooltip) {
-		return Button.builder(Component.literal(label), b -> click(id)).bounds(x, y, 18, 18)
-				.tooltip(Tooltip.create(Component.translatable(tooltip))).build();
+	private ThemedButton button(int x, int y, int size, String label, ThemedButton.Style style, int id, String tooltip) {
+		return ThemedButton.of(x, y, size, size, Component.literal(label), style, b -> click(id))
+				.withTooltip(Component.translatable(tooltip));
 	}
 
 	private void click(int id) {
 		minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
+	}
+
+	private void setPriceType(Offer.PriceType type) {
+		ShopView.Entry entry = selectedEntry();
+		if (entry != null && entry.offer().priceType() != type) {
+			click(ManageMenu.BUTTON_TOGGLE_PRICE);
+		}
 	}
 
 	private void sendMoney() {
@@ -83,17 +105,22 @@ public class ManageScreen extends ShopScreenBase<ManageMenu> {
 
 	@Override
 	public void onViewUpdated() {
-		if (priceTypeButton == null) {
+		if (moneyMode == null) {
 			return;
 		}
 		ShopView.Entry entry = selectedEntry();
 		boolean hasOffer = entry != null;
 		boolean money = hasOffer && entry.offer().priceType() == Offer.PriceType.MONEY;
-		priceTypeButton.active = hasOffer;
-		priceTypeButton.setMessage(money ? Component.translatable("sf_shops.gui.price_money") : Component.translatable("sf_shops.gui.price_barter"));
-		moneyBox.visible = money;
-		moneyOk.visible = money;
-		if (money && (menu.selectedIndex() != lastSelected || !moneyBox.isFocused())) {
+		moneyMode.active = hasOffer && menu.view().moneyAvailable();
+		barterMode.active = hasOffer;
+		moneyMode.setStyle(money ? ThemedButton.Style.GREEN : ThemedButton.Style.NORMAL);
+		barterMode.setStyle(hasOffer && !money ? ThemedButton.Style.GREEN : ThemedButton.Style.NORMAL);
+		moneyBox.setEditable(money);
+		moneyOk.active = money;
+		if (!money) {
+			moneyBox.setFocused(false);
+			moneyBox.setValue("");
+		} else if (menu.selectedIndex() != lastSelected || !moneyBox.isFocused()) {
 			moneyBox.setValue(entry.offer().money() > 0 ? String.valueOf(entry.offer().money()) : "");
 		}
 		lastSelected = menu.selectedIndex();
@@ -122,53 +149,108 @@ public class ManageScreen extends ShopScreenBase<ManageMenu> {
 	}
 
 	@Override
-	protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-		drawPanel(graphics, leftPos, topPos, imageWidth, imageHeight);
-		drawAllSlots(graphics);
+	protected void renderBg(GuiGraphics g, float partialTick, int mouseX, int mouseY) {
+		int x = leftPos;
+		int y = topPos;
+		ShopTheme.panel(g, x, y, imageWidth, imageHeight);
 		ShopView.Entry entry = selectedEntry();
-		if (entry != null && entry.offer().priceType() == Offer.PriceType.MONEY) {
-			// Con precio en dinero las ranuras de trueque no se usan: se atenuan.
-			graphics.fill(leftPos + ManageMenu.BARTER_X - 1, topPos + ManageMenu.TEMPLATE_Y - 1,
-					leftPos + ManageMenu.BARTER_X + 3 * 18 - 1, topPos + ManageMenu.TEMPLATE_Y + 17, 0x80C6C6C6);
+		boolean money = entry != null && entry.offer().priceType() == Offer.PriceType.MONEY;
+
+		// Plantillas (borde discontinuo): lo que se vende y los 3 objetos de trueque (atenuados con precio en dinero).
+		ShopTheme.templateSlot(g, x + ManageMenu.RESULT_X, y + ManageMenu.RESULT_Y, entry == null);
+		for (int i = 0; i < Offer.MAX_BARTER; i++) {
+			ShopTheme.templateSlot(g, x + ManageMenu.BARTER_X + i * ManageMenu.BARTER_STEP, y + ManageMenu.BARTER_Y, entry == null || money);
+		}
+		// Caja del precio en dinero.
+		g.fill(x + 22, y + 92, x + 130, y + 108, ShopTheme.OUTLINE);
+		g.fill(x + 24, y + 94, x + 128, y + 106, money ? ShopTheme.SLOT : 0xFF2A221A);
+		drawSlots(g, ManageMenu.TEMPLATE_SLOTS);
+
+		if (menu.isAdminShop()) {
+			ShopTheme.card(g, x + RIGHT, y + 24, RIGHT_W, 128);
+		} else {
+			ShopTheme.card(g, x + RIGHT, y + 186, RIGHT_W, 46);
 		}
 	}
 
 	@Override
-	protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-		List<ShopView.Entry> offers = menu.view().offers();
+	protected void renderLabels(GuiGraphics g, int mouseX, int mouseY) {
+		ShopView view = menu.view();
+		List<ShopView.Entry> offers = view.offers();
+
+		// Cabecera: titulo y chip rojo con las ofertas sin stock.
+		Component title = Component.translatable(view.admin() ? "sf_shops.gui.manage_title_admin" : "sf_shops.gui.manage_title");
+		g.drawString(font, title, LEFT, 10, ShopTheme.ACCENT, false);
 		long outOfStock = offers.stream().filter(e -> e.offer().isComplete() && e.outOfStock()).count();
-		int titleWidth = imageWidth - 16;
 		if (outOfStock > 0) {
-			Component warn = Component.translatable("sf_shops.gui.offers_out_of_stock", outOfStock).withStyle(ChatFormatting.RED);
-			graphics.drawString(font, warn, imageWidth - 8 - font.width(warn), 6, 0xFFFFFF, false);
-			titleWidth -= font.width(warn) + 6;
+			ShopTheme.chip(g, font, Component.translatable(outOfStock == 1 ? "sf_shops.gui.offers_out_of_stock_one" : "sf_shops.gui.offers_out_of_stock", outOfStock), LEFT + font.width(title) + 8, 7,
+					ShopTheme.WARN_BG, ShopTheme.WARN_TEXT);
 		}
-		drawClipped(graphics, title, 8, 6, titleWidth, 0x404040);
-		// Dos lineas cortas a la izquierda de los botones < > + - (que empiezan en x = 92).
-		int textWidth = 82;
+
+		// Columna izquierda: editor.
 		ShopView.Entry entry = selectedEntry();
+		Component nav = entry == null
+				? Component.translatable("sf_shops.gui.no_offers_manage")
+				: Component.translatable("sf_shops.gui.offer_n", menu.selectedIndex() + 1, offers.size());
+		int navX = LEFT + 36;
+		int navW = LEFT_W - 36 - 36;
+		if (entry != null && font.width(nav) > navW) {
+			nav = Component.literal((menu.selectedIndex() + 1) + " / " + offers.size());
+		}
+		ShopTheme.centered(g, font, nav, navX, 28, navW, ShopTheme.TEXT);
+
+		g.drawString(font, Component.translatable("sf_shops.gui.selling"), LEFT, 44, ShopTheme.TEXT_2, false);
+		ItemStack result = entry != null ? entry.offer().result() : ItemStack.EMPTY;
 		if (entry == null) {
-			drawClipped(graphics, Component.translatable("sf_shops.gui.no_offers_manage"), 8, 17, textWidth, 0x404040);
-			drawClipped(graphics, Component.translatable("sf_shops.gui.no_offers_hint"), 8, 27, textWidth, 0x606060);
+			drawClipped(g, Component.translatable("sf_shops.gui.no_offers_hint"), 36, 59, LEFT + LEFT_W - 36, ShopTheme.TEXT_2);
+		} else if (result.isEmpty()) {
+			drawClipped(g, Component.translatable("sf_shops.gui.template_empty"), 36, 59, LEFT + LEFT_W - 36, ShopTheme.TEXT_2);
 		} else {
-			drawClipped(graphics, Component.translatable("sf_shops.gui.offer_n", menu.selectedIndex() + 1, offers.size()), 8, 17, textWidth, 0x404040);
-			Component status;
+			drawClipped(g, result.getHoverName(), 36, 55, LEFT + LEFT_W - 36, ShopTheme.TEXT);
+			drawClipped(g, Component.translatable("sf_shops.gui.per_purchase", result.getCount()), 36, 65, LEFT + LEFT_W - 36, ShopTheme.TEXT_2);
+		}
+
+		g.drawString(font, Component.translatable("sf_shops.gui.price_label"), LEFT, 77, ShopTheme.TEXT_2, false);
+		ShopTheme.coin(g, LEFT + 2, 96, 1);
+		g.drawString(font, Component.translatable("sf_shops.gui.or_barter"), LEFT, 117, ShopTheme.TEXT_2, false);
+
+		if (entry != null) {
 			if (!entry.offer().isComplete()) {
-				status = Component.translatable("sf_shops.gui.incomplete").withStyle(ChatFormatting.DARK_GRAY);
+				drawClipped(g, Component.translatable("sf_shops.gui.incomplete_hint"), LEFT, 139, LEFT_W, ShopTheme.TEXT_2);
 			} else if (entry.available() < 0) {
-				status = Component.translatable("sf_shops.gui.infinite");
+				drawClipped(g, Component.translatable("sf_shops.gui.unlimited_purchases"), LEFT, 139, LEFT_W, ShopTheme.TEXT_2);
 			} else if (entry.outOfStock()) {
-				status = Component.translatable("sf_shops.gui.out_of_stock").withStyle(ChatFormatting.RED);
+				ShopTheme.warning(g, font, Component.translatable("sf_shops.gui.offer_out_of_stock_warn"), LEFT, 135, LEFT_W);
 			} else {
-				status = Component.translatable("sf_shops.gui.available", entry.available()).withStyle(ChatFormatting.DARK_GREEN);
+				drawClipped(g, Component.translatable("sf_shops.gui.remaining_purchases", entry.available()), LEFT, 139, LEFT_W, ShopTheme.ACCENT);
 			}
-			drawClipped(graphics, status, 8, 27, textWidth, 0x404040);
 		}
-		if (menu.isAdminShop()) {
-			drawClipped(graphics, Component.translatable("sf_shops.gui.admin_stock"), 8, ManageMenu.STOCK_Y + 20, imageWidth - 16, 0x404040);
+
+		// Columna derecha.
+		if (view.admin()) {
+			g.drawString(font, Component.translatable("sf_shops.gui.admin_stock_title"), RIGHT + 8, 32, ShopTheme.ACCENT, false);
+			drawWrapped(g, Component.translatable("sf_shops.gui.admin_stock_text"), RIGHT + 8, 46, RIGHT_W - 16, ShopTheme.TEXT_2);
 		} else {
-			drawClipped(graphics, Component.translatable("sf_shops.gui.stock"), 8, ManageMenu.STOCK_Y - 11, 84, 0x404040);
+			g.drawString(font, Component.translatable("sf_shops.gui.stock_header", ShopBlockEntity.SLOTS), RIGHT, 24, ShopTheme.ACCENT, false);
+			drawClipped(g, Component.translatable("sf_shops.gui.stock_help"), RIGHT, 34, RIGHT_W, ShopTheme.TEXT_2);
+			// Boton dorado: texto a la izquierda y dinero acumulado a la derecha.
+			int textY = 166 + (incomeButton != null && incomeButton.isHovered() && minecraft.mouseHandler.isLeftPressed() ? 0 : -1);
+			g.pose().pushPose();
+			g.pose().translate(0, 0, 10);
+			g.drawString(font, Component.translatable("sf_shops.gui.income"), RIGHT + 8, textY, ShopTheme.GOLD, false);
+			if (view.moneyAvailable()) {
+				int mw = ShopTheme.moneyWidth(font, view.incomeMoney());
+				ShopTheme.money(g, font, view.incomeMoney(), RIGHT + RIGHT_W - 8 - mw, textY, ShopTheme.GOLD);
+			}
+			g.pose().popPose();
+			drawWrapped(g, Component.translatable("sf_shops.gui.tips"), RIGHT + 8, 192, RIGHT_W - 16, ShopTheme.TEXT_2);
 		}
-		graphics.drawString(font, playerInventoryTitle, 8, inventoryLabelY, 0x404040, false);
+	}
+
+	private void drawWrapped(GuiGraphics g, Component text, int x, int y, int width, int color) {
+		for (FormattedCharSequence line : font.split(text, width)) {
+			g.drawString(font, line, x, y, color, false);
+			y += 10;
+		}
 	}
 }

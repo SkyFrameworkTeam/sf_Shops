@@ -11,6 +11,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Player;
@@ -115,8 +116,12 @@ public class ShopBlockEntity extends BlockEntity {
 		return ItemLists.count(stock.getItems(), ItemLists.sameAs(offer.result())) / perPurchase;
 	}
 
-	/** Vista para el cliente. {@code forManager}: incluye tambien las ofertas incompletas (las que se estan editando). */
-	public ShopView view(MinecraftServer server, boolean forManager) {
+	/**
+	 * Vista para el cliente {@code viewer}. {@code forManager}: incluye tambien las ofertas incompletas (las que se estan
+	 * editando).
+	 */
+	public ShopView view(ServerPlayer viewer, boolean forManager) {
+		MinecraftServer server = viewer.server;
 		EconomyProvider economy = Economies.get(server);
 		List<ShopView.Entry> entries = new ArrayList<>();
 		for (int i = 0; i < offers.size(); i++) {
@@ -127,11 +132,10 @@ public class ShopBlockEntity extends BlockEntity {
 			if (!forManager && offer.priceType() == Offer.PriceType.MONEY && economy == null) {
 				continue; // sin economia no se puede pagar con dinero: no se muestra al cliente
 			}
-			String moneyText = economy != null ? economy.format(offer.money()) : String.valueOf(offer.money());
-			entries.add(new ShopView.Entry(i, offer.copy(), available(offer), moneyText));
+			entries.add(new ShopView.Entry(i, offer.copy(), available(offer)));
 		}
-		String income = economy != null ? economy.format(incomeMoney) : String.valueOf(incomeMoney);
-		return new ShopView(isAdmin(), ownerName, economy != null, entries, income);
+		long balance = economy != null ? economy.balance(viewer) : -1;
+		return new ShopView(isAdmin(), ownerName, economy != null, entries, incomeMoney, balance);
 	}
 
 	public void markChanged() {

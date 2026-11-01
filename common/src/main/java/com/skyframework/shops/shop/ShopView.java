@@ -8,12 +8,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Lo que el cliente necesita para pintar una tienda: ofertas, cuantas compras quedan de cada una y los importes ya
- * formateados por la economia del servidor (el cliente no sabe que mod de dinero hay).
+ * Lo que el cliente necesita para pintar una tienda: ofertas y cuantas compras quedan de cada una, el dinero de la caja
+ * y el saldo de quien la mira. Solo sirve para pintar: el servidor vuelve a calcularlo todo en cada compra.
+ *
+ * @param balance saldo del jugador que mira la tienda (-1 = sin economia o desconocido)
  */
-public record ShopView(boolean admin, String ownerName, boolean moneyAvailable, List<Entry> offers, String incomeMoney) {
+public record ShopView(boolean admin, String ownerName, boolean moneyAvailable, List<Entry> offers, long incomeMoney, long balance) {
 	/** {@code available}: compras posibles con el stock actual (-1 = infinito, tienda de administrador). */
-	public record Entry(int index, Offer offer, int available, String moneyText) {
+	public record Entry(int index, Offer offer, int available) {
 		public boolean outOfStock() {
 			return available == 0;
 		}
@@ -22,7 +24,6 @@ public record ShopView(boolean admin, String ownerName, boolean moneyAvailable, 
 				ByteBufCodecs.VAR_INT, Entry::index,
 				Offer.STREAM_CODEC, Entry::offer,
 				ByteBufCodecs.VAR_INT, Entry::available,
-				ByteBufCodecs.STRING_UTF8, Entry::moneyText,
 				Entry::new);
 	}
 
@@ -31,10 +32,11 @@ public record ShopView(boolean admin, String ownerName, boolean moneyAvailable, 
 			ByteBufCodecs.STRING_UTF8, ShopView::ownerName,
 			ByteBufCodecs.BOOL, ShopView::moneyAvailable,
 			Entry.CODEC.apply(ByteBufCodecs.collection(ArrayList::new)), ShopView::offers,
-			ByteBufCodecs.STRING_UTF8, ShopView::incomeMoney,
+			ByteBufCodecs.VAR_LONG, ShopView::incomeMoney,
+			ByteBufCodecs.VAR_LONG, ShopView::balance,
 			ShopView::new);
 
 	public static ShopView empty() {
-		return new ShopView(false, "", false, List.of(), "");
+		return new ShopView(false, "", false, List.of(), 0, -1);
 	}
 }

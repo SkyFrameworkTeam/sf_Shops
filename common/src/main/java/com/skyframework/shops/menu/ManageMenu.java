@@ -34,11 +34,15 @@ public class ManageMenu extends AbstractShopMenu {
 
 	public static final int TEMPLATE_SLOTS = 1 + Offer.MAX_BARTER;
 	/** Posiciones de las ranuras (la pantalla usa las mismas). */
-	public static final int RESULT_X = 8;
-	public static final int TEMPLATE_Y = 40;
-	public static final int BARTER_X = 104;
-	public static final int STOCK_Y = 98;
-	public static final int INVENTORY_Y = STOCK_Y + ShopBlockEntity.ROWS * 18 + 14;
+	public static final int RESULT_X = 12;
+	public static final int RESULT_Y = 54;
+	public static final int BARTER_X = 70;
+	public static final int BARTER_STEP = 22;
+	public static final int BARTER_Y = 113;
+	public static final int STOCK_X = 184;
+	public static final int STOCK_Y = 46;
+	public static final int INVENTORY_X = 12;
+	public static final int INVENTORY_Y = 156;
 
 	private final boolean admin;
 	private final Container templates = new SimpleContainer(TEMPLATE_SLOTS);
@@ -59,19 +63,19 @@ public class ManageMenu extends AbstractShopMenu {
 			Container stock, boolean admin) {
 		super(ModContent.MANAGE_MENU.get(), containerId, pos, shop, view);
 		this.admin = admin;
-		addSlot(new TemplateSlot(templates, 0, RESULT_X, TEMPLATE_Y));
+		addSlot(new TemplateSlot(templates, 0, RESULT_X, RESULT_Y));
 		for (int i = 0; i < Offer.MAX_BARTER; i++) {
-			addSlot(new TemplateSlot(templates, 1 + i, BARTER_X + i * 18, TEMPLATE_Y));
+			addSlot(new TemplateSlot(templates, 1 + i, BARTER_X + i * BARTER_STEP, BARTER_Y));
 		}
 		if (!admin) {
 			for (int row = 0; row < ShopBlockEntity.ROWS; row++) {
 				for (int col = 0; col < 9; col++) {
-					addSlot(new Slot(stock, col + row * 9, 8 + col * 18, STOCK_Y + row * 18));
+					addSlot(new Slot(stock, col + row * 9, STOCK_X + col * 18, STOCK_Y + row * 18));
 				}
 			}
 		}
 		inventoryStart = slots.size();
-		addPlayerInventory(inventory, 8, INVENTORY_Y);
+		addPlayerInventory(inventory, INVENTORY_X, INVENTORY_Y);
 		addDataSlot(selected);
 		if (shop != null) {
 			refreshTemplates();

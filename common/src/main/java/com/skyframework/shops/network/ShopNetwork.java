@@ -83,7 +83,7 @@ public final class ShopNetwork {
 		for (ServerPlayer viewer : shop.getLevel().getServer().getPlayerList().getPlayers()) {
 			if (viewer.containerMenu instanceof AbstractShopMenu menu && menu.shop() == shop) {
 				SfShops.platform().sendToPlayer(viewer,
-						new SyncPayload(menu.containerId, shop.view(viewer.server, menu.isManager())));
+						new SyncPayload(menu.containerId, shop.view(viewer, menu.isManager())));
 			}
 		}
 	}

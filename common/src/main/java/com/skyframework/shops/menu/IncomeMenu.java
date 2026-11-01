@@ -22,10 +22,11 @@ import net.minecraft.world.item.ItemStack;
  */
 public class IncomeMenu extends AbstractShopMenu {
 	public static final int BUTTON_WITHDRAW_MONEY = 0;
-	public static final int INCOME_Y = 30;
-	/** Linea del dinero acumulado y boton "Retirar", debajo de los objetos. */
-	public static final int MONEY_Y = INCOME_Y + ShopBlockEntity.ROWS * 18 + 4;
-	public static final int INVENTORY_Y = MONEY_Y + 36;
+	public static final int BUTTON_BACK = 1;
+	public static final int INCOME_X = 184;
+	public static final int INCOME_Y = 46;
+	public static final int INVENTORY_X = 12;
+	public static final int INVENTORY_Y = 156;
 
 	/** Cliente. */
 	public IncomeMenu(int containerId, Inventory inventory, ShopOpenData data) {
@@ -41,7 +42,7 @@ public class IncomeMenu extends AbstractShopMenu {
 		super(ModContent.INCOME_MENU.get(), containerId, pos, shop, view);
 		for (int row = 0; row < ShopBlockEntity.ROWS; row++) {
 			for (int col = 0; col < 9; col++) {
-				addSlot(new Slot(income, col + row * 9, 8 + col * 18, INCOME_Y + row * 18) {
+				addSlot(new Slot(income, col + row * 9, INCOME_X + col * 18, INCOME_Y + row * 18) {
 					@Override
 					public boolean mayPlace(ItemStack stack) {
 						return false;
@@ -49,7 +50,7 @@ public class IncomeMenu extends AbstractShopMenu {
 				});
 			}
 		}
-		addPlayerInventory(inventory, 8, INVENTORY_Y);
+		addPlayerInventory(inventory, INVENTORY_X, INVENTORY_Y);
 	}
 
 	@Override
@@ -64,6 +65,10 @@ public class IncomeMenu extends AbstractShopMenu {
 
 	@Override
 	public boolean clickMenuButton(Player player, int id) {
+		if (id == BUTTON_BACK && shop != null && player instanceof ServerPlayer serverPlayer && shop.isOwner(player)) {
+			ShopMenus.openManage(serverPlayer, shop);
+			return true;
+		}
 		if (id != BUTTON_WITHDRAW_MONEY || shop == null || !(player instanceof ServerPlayer serverPlayer) || !shop.isOwner(player)) {
 			return true;
 		}
