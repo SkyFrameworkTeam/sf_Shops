@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " E ",
+    "PCP",
+    "PGP"
+  ],
+  "key": {
+    "E": { "item": "minecraft:emerald" },
+    "P": { "tag": "minecraft:planks" },
+    "C": { "tag": "c:chests/wooden" },
+    "G": { "tag": "c:glass_blocks" }
+  },
+  "result": {
+    "count": 1,
+    "id": "sf_shops:player_shop"
+  }
+}

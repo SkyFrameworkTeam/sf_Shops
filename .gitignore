@@ -1,0 +1,15 @@
+.gradle/
+build/
+*/build/
+run/
+*/run/
+*/run-server/
+.idea/
+*.iml
+bin/
+*/bin/
+.vscode/
+.architectury-transformer/
+# Jars de terceros (CobbleDollars): no se redistribuyen.
+libs/**/*.jar
+*/run-e2e/
