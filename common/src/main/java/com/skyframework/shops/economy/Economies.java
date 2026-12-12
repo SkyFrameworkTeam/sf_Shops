@@ -17,7 +17,10 @@ public final class Economies {
 			new Candidate("cobbledollars", server -> CobbleDollarsEconomy.tryCreate()),
 			new Candidate("common_economy_api", CommonEconomyApiEconomy::tryCreate),
 			new Candidate("numismatic", server -> NumismaticEconomy.tryCreate()),
-			new Candidate("vault", server -> VaultEconomy.tryCreate()));
+			new Candidate("saros_money", server -> SarosMoneyEconomy.tryCreate()),
+			new Candidate("vault", server -> VaultEconomy.tryCreate()),
+			// Ultimo: solo si se ha puesto un objetivo en la config (no hay "mod" que detectar).
+			new Candidate("scoreboard", ScoreboardEconomy::tryCreate));
 
 	private static EconomyProvider active;
 	private static boolean resolved;

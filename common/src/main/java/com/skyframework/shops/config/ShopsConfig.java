@@ -27,11 +27,16 @@ public final class ShopsConfig {
 	public boolean moneyEnabled = true;
 	/**
 	 * Mod de economia a usar: "auto" (el primero disponible), "cobbledollars", "common_economy_api",
-	 * "numismatic", "vault" o "none".
+	 * "numismatic", "saros_money", "vault", "scoreboard" o "none".
 	 */
 	public String economy = "auto";
 	/** Solo para common_economy_api: id de la moneda (p. ej. "mimod:dinero"). Vacio = la primera disponible. */
 	public String commonEconomyCurrency = "";
+	/**
+	 * Economia por marcador (scoreboard) de vanilla, sin mods: nombre del objetivo donde esta el dinero de cada jugador
+	 * (p. ej. "dinero"; se crea si no existe). Vacio = desactivada.
+	 */
+	public String scoreboardObjective = "";
 	/** Trueque: true = el objeto entregado debe ser identico al pedido (tipo + componentes); false = basta con el tipo. */
 	public boolean barterMatchComponents = true;
 	/** Avisar por chat al dueno (si esta conectado) cuando una oferta se queda sin stock. */
@@ -68,6 +73,9 @@ public final class ShopsConfig {
 		}
 		if (loaded.commonEconomyCurrency == null) {
 			loaded.commonEconomyCurrency = "";
+		}
+		if (loaded.scoreboardObjective == null) {
+			loaded.scoreboardObjective = "";
 		}
 		instance = loaded;
 		try {
