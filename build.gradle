@@ -20,7 +20,7 @@ subprojects {
     apply plugin: 'architectury-plugin'
 
     base {
-        archivesName = "$rootProject.archives_name-$project.name"
+        archivesName = "$rootProject.archives_name-$project.name-$rootProject.minecraft_version"
     }
 
     repositories {
