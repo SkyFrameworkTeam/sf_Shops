@@ -260,3 +260,19 @@ Hacen falta dos jugadores: **A** (dueño) y **B** (cliente), y CobbleDollars ins
     varias compras de golpe) sigue funcionando.
 14. **Sin Cobblemon:** igual que el anterior; el mod no depende de Cobblemon para nada.
 15. **Reiniciar el servidor:** tras reiniciar, las ofertas, el stock, los ingresos y el dueño siguen igual.
+
+## v1.2.0 (2026-11-17): Forge y más economías
+
+- **Forge 1.21.1** (52.1.21+): `forge/build/libs/sf_shops-forge-1.21.1-1.2.0.jar`. Mismo código común que Fabric y
+  NeoForge (Architectury); capa propia en `forge/` (DeferredRegister, IForgeMenuType, canal de payloads de Forge).
+  Los jars ahora llevan la versión de Minecraft: `sf_shops-<loader>-1.21.1-<versión>.jar`.
+- **Nuevas economías** (en los tres loaders, por reflexión, ninguna obligatoria):
+  - `saros_money`: Saro's Money Mod (cuenta bancaria; existe para Forge, NeoForge y Fabric). Se cobran unidades
+    enteras sobre el saldo real (los céntimos se conservan).
+  - `scoreboard`: dinero en un objetivo del marcador de vanilla, sin mods. Se activa con
+    `"scoreboardObjective": "dinero"` en `config/sf_shops.json` (se crea el objetivo si no existe).
+- CobbleDollars, Common Economy API y Numismatic no existen para Forge: en Forge se paga con trueque, Saro's Money,
+  marcador o Vault (servidores híbridos).
+- Pruebas: autoprueba de desarrollo (`selftest/`, solo con `-Pselftest=true`, nunca en el jar publicado): trueque,
+  compra atómica, admin, romper conservando contenido, formato NBT, dinero por marcador y Saro's Money.
+  Forge 1.21.1 en servidor de producción real: 8/8. NeoForge 1.21.1 (dev): 7/7 (sin Saro's).
