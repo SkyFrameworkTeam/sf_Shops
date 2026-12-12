@@ -13,3 +13,25 @@ bin/
 # Jars de terceros (CobbleDollars): no se redistribuyen.
 libs/**/*.jar
 */run-e2e/
+
+# Standard Gradle/Fabric/NeoForge ignores (added 2026-12-12)
+out/
+classes/
+run-*/
+runs/
+logs/
+*.log
+*.ipr
+*.iws
+.settings/
+.classpath
+.project
+remappedSrc/
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+!**/gradle/wrapper/gradle-wrapper.jar
+.env
+.env.*
+*.hprof
+hs_err_*.log
+.DS_Store
