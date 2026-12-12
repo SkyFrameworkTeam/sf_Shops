@@ -65,3 +65,9 @@ shadowJar {
 remapJar {
     input.set shadowJar.archiveFile
 }
+
+// Autoprueba SOLO de desarrollo: ./gradlew :neoforge:runServer -Pselftest=true (NUNCA publicar un jar compilado asi).
+if (project.hasProperty('selftest')) {
+    sourceSets.main.java.srcDirs += [rootProject.file('selftest/java'), rootProject.file('selftest/neoforge')]
+    loom.runs.server.vmArg '-Dsfshops.selftest=true'
+}
