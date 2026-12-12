@@ -276,3 +276,10 @@ Hacen falta dos jugadores: **A** (dueño) y **B** (cliente), y CobbleDollars ins
 - Pruebas: autoprueba de desarrollo (`selftest/`, solo con `-Pselftest=true`, nunca en el jar publicado): trueque,
   compra atómica, admin, romper conservando contenido, formato NBT, dinero por marcador y Saro's Money.
   Forge 1.21.1 en servidor de producción real: 8/8. NeoForge 1.21.1 (dev): 7/7 (sin Saro's).
+
+## Links
+
+- Issues and suggestions: https://github.com/SkyFrameworkTeam/SkyFrameworkMods-Issues/issues
+- Discord: TODO(Javi): add the SkyFramework Discord invite.
+- How this mod was made (AI assistance): [AI_DISCLOSURE.md](AI_DISCLOSURE.md)
+- Design notes: [DESIGN.md](DESIGN.md)
